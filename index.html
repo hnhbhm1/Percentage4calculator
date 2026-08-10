@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>نسبة الفرق | الحاسبة المستقبلية</title>
+  <!-- Google Fonts: Orbitron (عرض) + JetBrains Mono (نص) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ===== CSS Variables ===== */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-primary: #05070e;
+      --bg-card: rgba(8, 12, 25, 0.78);
+      --border-glow: rgba(0, 255, 255, 0.25);
+      --text-main: #d6e6ff;
+      --text-dim: #7b8db0;
+      --accent-cyan: #00f0ff;
+      --accent-gold: #ffd966;
+      --accent-pink: #ff7b9c;
+      --accent-purple: #b47aff;
+      --shadow-cyan: 0 0 25px rgba(0, 240, 255, 0.15);
+      --font-display: 'Orbitron', 'Courier New', monospace;
+      --font-body: 'JetBrains Mono', 'Fira Code', monospace;
+    }
+
+    /* ===== Global ===== */
+    body {
+      min-height: 100vh;
+      background: var(--bg-primary);
+      font-family: var(--font-body);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      position: relative;
+      overflow-x: hidden;
+      color: var(--text-main);
+    }
+
+    /* ===== Animated Background ===== */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-image:
+        linear-gradient(rgba(0, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 45px 45px;
+      transform: perspective(600px) rotateX(2deg) rotateY(-1deg);
+      animation: gridPulse 18s infinite alternate ease-in-out;
+      pointer-events: none;
+    }
+    @keyframes gridPulse {
+      0% { opacity: 0.25; transform: perspective(600px) rotateX(2deg) rotateY(-1deg) scale(1); }
+      100% { opacity: 0.7; transform: perspective(600px) rotateX(4deg) rotateY(2deg) scale(1.05); }
+    }
+
+    /* noise texture overlay */
+    .bg-noise {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      opacity: 0.12;
+      background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIj48ZmlsdGVyIGlkPSJmIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iLjc1IiBudW1PY3RhdmVzPSI0Ii8+PC9maWx0ZXI+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsdGVyPSJ1cmwoI2YpIiBvcGFjaXR5PSIwLjYiLz48L3N2Zz4=');
+      pointer-events: none;
+    }
+
+    /* ===== Glowing Orbs ===== */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(90px);
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.3;
+    }
+    .orb-1 {
+      width: 380px;
+      height: 380px;
+      top: -8%;
+      right: -5%;
+      background: radial-gradient(circle, #00f0ff44, transparent 70%);
+      animation: orbFloat 12s infinite alternate;
+    }
+    .orb-2 {
+      width: 280px;
+      height: 280px;
+      bottom: -5%;
+      left: -5%;
+      background: radial-gradient(circle, #b47aff33, transparent 70%);
+      animation: orbFloat 16s infinite alternate-reverse;
+    }
+    @keyframes orbFloat {
+      0% { transform: translate(0, 0) scale(1); }
+      100% { transform: translate(40px, -30px) scale(1.2); }
+    }
+
+    /* ===== Main Card ===== */
+    .card {
+      position: relative;
+      z-index: 10;
+      max-width: 760px;
+      width: 100%;
+      background: var(--bg-card);
+      backdrop-filter: blur(18px);
+      border: 1.5px solid rgba(0, 240, 255, 0.2);
+      border-radius: 3rem;
+      padding: 2.2rem 2.5rem 2.5rem;
+      box-shadow:
+        var(--shadow-cyan),
+        inset 0 0 0 0.5px rgba(0, 240, 255, 0.1);
+      transform: translateY(20px);
+      opacity: 0;
+      animation: cardReveal 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      transition: box-shadow 0.4s ease, border-color 0.3s;
+    }
+    .card:hover {
+      border-color: rgba(0, 240, 255, 0.5);
+      box-shadow: 0 0 40px rgba(0, 240, 255, 0.08), var(--shadow-cyan);
+    }
+    @keyframes cardReveal {
+      0% { opacity: 0; transform: translateY(30px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* staggered children */
+    .card > * {
+      opacity: 0;
+      animation: fadeSlide 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .card > *:nth-child(1) { animation-delay: 0.10s; }
+    .card > *:nth-child(2) { animation-delay: 0.20s; }
+    .card > *:nth-child(3) { animation-delay: 0.30s; }
+    .card > *:nth-child(4) { animation-delay: 0.40s; }
+    .card > *:nth-child(5) { animation-delay: 0.50s; }
+    .card > *:nth-child(6) { animation-delay: 0.60s; }
+
+    @keyframes fadeSlide {
+      0% { opacity: 0; transform: translateY(12px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ===== Header ===== */
+    .header {
+      text-align: center;
+      margin-bottom: 2rem;
+      position: relative;
+    }
+    .header-badge {
+      display: inline-block;
+      font-family: var(--font-display);
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      background: rgba(0, 240, 255, 0.08);
+      padding: 0.25rem 1rem;
+      border-radius: 40px;
+      border: 0.5px solid rgba(0, 240, 255, 0.25);
+      margin-bottom: 0.8rem;
+      backdrop-filter: blur(4px);
+    }
+    .header h1 {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 2.1rem;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, #f0faff 0%, #7dd3fc 40%, #b47aff 80%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-shadow: none;
+      margin-bottom: 0.3rem;
+    }
+    .header p {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+    }
+
+    /* ===== Formula Display ===== */
+    .formula-bar {
+      background: rgba(0, 0, 0, 0.55);
+      border-radius: 2.5rem;
+      padding: 0.7rem 1.2rem;
+      margin-bottom: 2.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.8rem 1.5rem;
+      flex-wrap: wrap;
+      border-left: 3px solid var(--accent-cyan);
+      border-right: 1px solid rgba(0, 240, 255, 0.1);
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: #a0bcdb;
+      backdrop-filter: blur(4px);
+      transition: border-color 0.3s;
+    }
+    .formula-bar code {
+      font-family: var(--font-body);
+      background: rgba(0, 240, 255, 0.06);
+      padding: 0.15rem 0.9rem;
+      border-radius: 30px;
+      color: var(--accent-cyan);
+      font-size: 0.75rem;
+      font-weight: 600;
+      border: 0.5px solid rgba(0, 240, 255, 0.15);
+    }
+    .formula-bar .icon {
+      font-size: 1rem;
+      opacity: 0.7;
+    }
+
+    /* ===== Input Rows ===== */
+    .input-row {
+      margin-bottom: 1.6rem;
+    }
+    .input-label {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #8da4c9;
+      margin-bottom: 0.5rem;
+      font-family: var(--font-display);
+    }
+    .input-label .num-badge {
+      background: rgba(0, 240, 255, 0.12);
+      padding: 0.1rem 0.7rem;
+      border-radius: 20px;
+      color: var(--accent-cyan);
+      font-size: 0.6rem;
+    }
+    .input-group {
+      display: flex;
+      align-items: center;
+      background: rgba(0, 5, 15, 0.7);
+      border: 1.2px solid rgba(0, 240, 255, 0.18);
+      border-radius: 2.2rem;
+      transition: all 0.25s ease;
+      backdrop-filter: blur(4px);
+      padding-right: 0.4rem;
+    }
+    .input-group:focus-within {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.15), inset 0 0 0 0.5px rgba(0, 240, 255, 0.1);
+      background: rgba(0, 8, 22, 0.85);
+    }
+    .input-group input {
+      background: transparent;
+      border: none;
+      padding: 0.9rem 1.2rem;
+      font-family: var(--font-body);
+      font-size: 1rem;
+      font-weight: 500;
+      color: #eef4ff;
+      outline: none;
+      width: 100%;
+      letter-spacing: -0.2px;
+    }
+    .input-group input::placeholder {
+      color: #3f4e6b;
+      font-weight: 400;
+    }
+    .paste-btn {
+      background: rgba(30, 50, 80, 0.6);
+      border: none;
+      border-radius: 2rem;
+      padding: 0.4rem 1rem;
+      font-family: var(--font-body);
+      font-size: 0.65rem;
+      font-weight: 600;
+      color: #b0ceff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      backdrop-filter: blur(4px);
+      border: 0.5px solid rgba(0, 240, 255, 0.1);
+      letter-spacing: 0.5px;
+    }
+    .paste-btn:hover {
+      background: var(--accent-cyan);
+      color: #010814;
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.25);
+      transform: scale(1.02);
+    }
+
+    /* ===== Action Row ===== */
+    .action-row {
+      display: flex;
+      justify-content: center;
+      margin: 0.8rem 0 1.4rem;
+    }
+    .primary-btn {
+      background: linear-gradient(145deg, #0a1a2e, #030a16);
+      border: 1.5px solid var(--accent-cyan);
+      padding: 0.7rem 2.4rem;
+      border-radius: 3.5rem;
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.75rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: #e6f7ff;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.05);
+    }
+    .primary-btn:hover {
+      background: var(--accent-cyan);
+      color: #020914;
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 40px rgba(0, 240, 255, 0.25);
+      transform: scale(1.02);
+    }
+    .primary-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* ===== Result Card ===== */
+    .result-card {
+      background: rgba(0, 0, 0, 0.5);
+      border-radius: 2.2rem;
+      padding: 1.2rem 1.5rem 1rem;
+      border: 1px solid rgba(0, 240, 255, 0.15);
+      backdrop-filter: blur(6px);
+      transition: all 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+    .result-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 30% 30%, rgba(0, 240, 255, 0.03), transparent 70%);
+      pointer-events: none;
+    }
+    .result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 0.2rem;
+      position: relative;
+      z-index: 2;
+    }
+    .result-label {
+      font-family: var(--font-display);
+      font-size: 0.6rem;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #7f9bc7;
+      background: rgba(0, 240, 255, 0.06);
+      padding: 0.2rem 1rem;
+      border-radius: 30px;
+      border: 0.5px solid rgba(0, 240, 255, 0.1);
+    }
+    .copy-btn {
+      background: rgba(20, 35, 60, 0.7);
+      border: none;
+      border-radius: 2.5rem;
+      padding: 0.25rem 1.1rem;
+      font-family: var(--font-body);
+      font-size: 0.6rem;
+      font-weight: 600;
+      color: #b8d0f0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+      backdrop-filter: blur(4px);
+      border: 0.5px solid rgba(0, 240, 255, 0.08);
+      letter-spacing: 0.3px;
+    }
+    .copy-btn:hover {
+      background: var(--accent-gold);
+      color: #0b0f1a;
+      border-color: var(--accent-gold);
+      box-shadow: 0 0 25px rgba(255, 217, 102, 0.2);
+    }
+
+    .result-number {
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 3rem;
+      text-align: center;
+      padding: 0.3rem 0 0.1rem;
+      letter-spacing: -1px;
+      line-height: 1.1;
+      transition: all 0.3s ease;
+      position: relative;
+      z-index: 2;
+    }
+    .result-number.positive {
+      color: var(--accent-gold);
+      text-shadow: 0 0 30px rgba(255, 217, 102, 0.2);
+    }
+    .result-number.negative {
+      color: var(--accent-pink);
+      text-shadow: 0 0 30px rgba(255, 123, 156, 0.2);
+    }
+    .result-number.neutral {
+      color: #a0bedd;
+    }
+    .result-number.error {
+      color: #ff7b7b;
+      font-size: 1.8rem;
+    }
+
+    .result-hint {
+      font-size: 0.7rem;
+      color: #7b8db0;
+      text-align: center;
+      border-top: 1px dashed rgba(0, 240, 255, 0.1);
+      padding-top: 0.7rem;
+      margin-top: 0.3rem;
+      line-height: 1.6;
+      position: relative;
+      z-index: 2;
+    }
+    .result-hint strong {
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    /* ===== Footer ===== */
+    .footer-note {
+      margin-top: 1.6rem;
+      display: flex;
+      justify-content: center;
+      gap: 1.8rem;
+      flex-wrap: wrap;
+      font-size: 0.55rem;
+      color: #3f5578;
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      font-family: var(--font-display);
+    }
+    .footer-note span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .footer-note .dot {
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      box-shadow: 0 0 8px var(--accent-cyan);
+      opacity: 0.5;
+    }
+
+    /* ===== Toast ===== */
+    .toast {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0, 10, 25, 0.9);
+      backdrop-filter: blur(14px);
+      padding: 8px 24px;
+      border-radius: 60px;
+      font-family: var(--font-body);
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: #ccf0ff;
+      border: 1px solid rgba(0, 240, 255, 0.25);
+      box-shadow: 0 0 30px rgba(0, 240, 255, 0.05);
+      z-index: 999;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .toast.show {
+      opacity: 1;
+    }
+
+    /* ===== Responsive ===== */
+    @media (max-width: 600px) {
+      .card {
+        padding: 1.5rem 1.2rem 1.8rem;
+        border-radius: 2rem;
+      }
+      .header h1 {
+        font-size: 1.5rem;
+      }
+      .result-number {
+        font-size: 2.2rem;
+      }
+      .paste-btn {
+        padding: 0.25rem 0.7rem;
+        font-size: 0.55rem;
+      }
+      .input-group input {
+        padding: 0.7rem 0.9rem;
+        font-size: 0.9rem;
+      }
+      .formula-bar {
+        font-size: 0.6rem;
+        padding: 0.5rem 0.8rem;
+      }
+      .formula-bar code {
+        font-size: 0.65rem;
+      }
+    }
+    @media (max-width: 450px) {
+      .result-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .copy-btn {
+        align-self: flex-end;
+      }
+      .footer-note {
+        gap: 0.8rem;
+        flex-direction: column;
+        align-items: center;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Background layers -->
+  <div class="bg-grid"></div>
+  <div class="bg-noise"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <!-- Main Card -->
+  <div class="card">
+    <!-- Header -->
+    <div class="header">
+      <div class="header-badge">✦ Διαφορά ✦</div>
+      <h1>نسبة التغير</h1>
+      <p>حاسبة الفرق النسبي الذكية &bull; تدفق فوري</p>
+    </div>
+
+    <!-- Formula -->
+    <div class="formula-bar">
+      <span class="icon">⚡</span>
+      <span>المعادلة</span>
+      <code>(v₂ – v₁) / v₁ × 100%</code>
+    </div>
+
+    <!-- Input 1 -->
+    <div class="input-row">
+      <div class="input-label">
+        <span class="num-badge">❶</span> القيمة المرجعية
+        <span style="font-size:0.55rem; color:#4f6a8f; margin-left:auto;">الأساس</span>
+      </div>
+      <div class="input-group">
+        <input type="number" id="firstNumber" class="input-number" placeholder="مثال: 100" step="any" value="120" />
+        <button class="paste-btn" id="pasteFirstBtn">📋 لصق</button>
+      </div>
+    </div>
+
+    <!-- Input 2 -->
+    <div class="input-row">
+      <div class="input-label">
+        <span class="num-badge">❷</span> القيمة الجديدة
+        <span style="font-size:0.55rem; color:#4f6a8f; margin-left:auto;">للمقارنة</span>
+      </div>
+      <div class="input-group">
+        <input type="number" id="secondNumber" class="input-number" placeholder="مثال: 150" step="any" value="90" />
+        <button class="paste-btn" id="pasteSecondBtn">📋 لصق</button>
+      </div>
+    </div>
+
+    <!-- Action -->
+    <div class="action-row">
+      <button class="primary-btn" id="calcBtn">⟳ تحديث</button>
+    </div>
+
+    <!-- Result -->
+    <div class="result-card">
+      <div class="result-header">
+        <span class="result-label">📊 نسبة الفرق</span>
+        <button class="copy-btn" id="copyResultBtn">📋 نسخ</button>
+      </div>
+      <div class="result-number" id="resultDisplay">—</div>
+      <div class="result-hint" id="resultHint"></div>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer-note">
+      <span><span class="dot"></span> حساب تلقائي عند الكتابة</span>
+      <span><span class="dot" style="background:var(--accent-gold);"></span> + زيادة &bull; − انخفاض</span>
+      <span><span class="dot" style="background:var(--accent-pink);"></span>  لصق &bull; نسخ</span>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    (function() {
+      'use strict';
+
+      // DOM refs
+      const firstInput = document.getElementById('firstNumber');
+      const secondInput = document.getElementById('secondNumber');
+      const calcBtn = document.getElementById('calcBtn');
+      const resultDisplay = document.getElementById('resultDisplay');
+      const resultHint = document.getElementById('resultHint');
+      const pasteFirst = document.getElementById('pasteFirstBtn');
+      const pasteSecond = document.getElementById('pasteSecondBtn');
+      const copyBtn = document.getElementById('copyResultBtn');
+      const toastEl = document.getElementById('toast');
+
+      // Core calculation
+      function computePercent(num1, num2) {
+        if (isNaN(num1) || isNaN(num2)) {
+          return { valid: false, msg: '⚠️ أدخل أرقاماً صحيحة' };
+        }
+        if (num1 === 0) {
+          return { valid: false, msg: '🚫 القيمة المرجعية لا يمكن أن تكون صفراً' };
+        }
+        const diff = num2 - num1;
+        const pct = (diff / num1) * 100;
+        return { valid: true, value: pct };
+      }
+
+      function formatPercent(val) {
+        let rounded = Math.round(val * 100) / 100;
+        let str = rounded.toFixed(2);
+        if (rounded > 0) str = '+' + str;
+        else if (rounded === 0) str = '0.00';
+        return str + '%';
+      }
+
+      function getColorClass(val) {
+        if (val > 0) return 'positive';
+        if (val < 0) return 'negative';
+        return 'neutral';
+      }
+
+      function buildHint(num1, num2, pct) {
+        if (num1 === 0) return '⚠️ غيّر القيمة المرجعية';
+        const diff = num2 - num1;
+        const absPct = Math.abs(pct).toFixed(2);
+        if (diff === 0) return '🟰 القيمتان متساويتان — النسبة صفر';
+        if (diff > 0) {
+          return `📈 ارتفاع بـ ${absPct}% مقارنة بـ ${num1}  →  <strong style="color:var(--accent-gold);">${num2}</strong>`;
+        } else {
+          return `📉 انخفاض بـ ${absPct}% مقارنة بـ ${num1}  →  <strong style="color:var(--accent-pink);">${num2}</strong>`;
+        }
+      }
+
+      function updateUI() {
+        const raw1 = firstInput.value.trim();
+        const raw2 = secondInput.value.trim();
+
+        if (raw1 === '' || raw2 === '') {
+          resultDisplay.textContent = '⏳ انتظار';
+          resultDisplay.className = 'result-number neutral';
+          resultHint.innerHTML = '✏️ املأ الحقلين لعرض النسبة';
+          return;
+        }
+
+        const num1 = parseFloat(raw1);
+        const num2 = parseFloat(raw2);
+        const res = computePercent(num1, num2);
+
+        if (!res.valid) {
+          resultDisplay.textContent = '⚠️ خطأ';
+          resultDisplay.className = 'result-number error';
+          resultHint.innerHTML = res.msg;
+          return;
+        }
+
+        const pct = res.value;
+        const display = formatPercent(pct);
+        resultDisplay.textContent = display;
+        resultDisplay.className = `result-number ${getColorClass(pct)}`;
+        const hint = buildHint(num1, num2, pct);
+        resultHint.innerHTML = `${hint}<br><span style="font-size:0.55rem; opacity:0.5; font-family:var(--font-body);">${num1} → ${num2}</span>`;
+      }
+
+      // Toast
+      function showToast(msg, isError = false) {
+        toastEl.textContent = msg;
+        toastEl.style.borderColor = isError ? '#ff7b7b' : 'rgba(0,240,255,0.3)';
+        toastEl.style.color = isError ? '#ffb3b3' : '#ccf0ff';
+        toastEl.classList.add('show');
+        clearTimeout(toastEl._timeout);
+        toastEl._timeout = setTimeout(() => {
+          toastEl.classList.remove('show');
+        }, 2200);
+      }
+
+      // ===== IMPROVED PASTE: fallback with focus + manual paste detection =====
+      async function pasteToInput(inputEl) {
+        // First attempt: use Clipboard API (modern browsers)
+        try {
+          const text = await navigator.clipboard.readText();
+          const cleaned = text.trim().replace(/,/g, '.');
+          const num = parseFloat(cleaned);
+          if (isNaN(num)) {
+            showToast(`❌ "${cleaned.substring(0, 20)}" ليس رقماً`, true);
+            return;
+          }
+          inputEl.value = num;
+          inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+          showToast(`📎 لصق: ${num}`);
+          return;
+        } catch (_) {
+          // Clipboard API not available or permission denied → fallback
+          // Focus the input and inform user to use Ctrl+V
+          inputEl.focus();
+          inputEl.select();
+          showToast('⌨️ استخدم Ctrl+V للصق (الحافظة غير متاحة)', false);
+          // We also listen to the 'paste' event on the input to auto-update
+          // but the 'input' event already handles that.
+          return;
+        }
+      }
+
+      // ===== COPY (unchanged, works reliably) =====
+      async function copyResult() {
+        const txt = resultDisplay.textContent;
+        if (!txt || txt === '—' || txt === '⏳ انتظار' || txt.includes('⚠️') || txt.includes('خطأ')) {
+          showToast('⚠️ لا توجد نتيجة صالحة للنسخ', true);
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(txt);
+          showToast(`📋 نسخ: ${txt}`);
+        } catch (_) {
+          showToast('❌ فشل النسخ', true);
+        }
+      }
+
+      // ===== Events =====
+      firstInput.addEventListener('input', updateUI);
+      secondInput.addEventListener('input', updateUI);
+      calcBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        updateUI();
+        calcBtn.style.transform = 'scale(0.94)';
+        setTimeout(() => calcBtn.style.transform = '', 150);
+      });
+
+      pasteFirst.addEventListener('click', () => pasteToInput(firstInput));
+      pasteSecond.addEventListener('click', () => pasteToInput(secondInput));
+      copyBtn.addEventListener('click', copyResult);
+
+      // Initial render
+      updateUI();
+    })();
+  </script>
+</body>
+</html>
