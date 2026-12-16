@@ -215,6 +215,7 @@
       font-size: 0.75rem;
       font-weight: 600;
       border: 0.5px solid rgba(0, 240, 255, 0.15);
+      direction: ltr;
     }
     .formula-bar .icon {
       font-size: 1rem;
@@ -270,6 +271,11 @@
       outline: none;
       width: 100%;
       letter-spacing: -0.2px;
+      /* ⬇⬇ ضمان ظهور الأرقام لاتينية دائماً ⬇⬇ */
+      direction: ltr;
+      text-align: left;
+      font-variant-numeric: lining-nums tabular-nums;
+      unicode-bidi: plaintext;
     }
     .input-group input::placeholder {
       color: #3f4e6b;
@@ -292,6 +298,7 @@
       backdrop-filter: blur(4px);
       border: 0.5px solid rgba(0, 240, 255, 0.1);
       letter-spacing: 0.5px;
+      flex-shrink: 0;
     }
     .paste-btn:hover {
       background: var(--accent-cyan);
@@ -413,6 +420,8 @@
       transition: all 0.3s ease;
       position: relative;
       z-index: 2;
+      direction: ltr;
+      font-variant-numeric: lining-nums tabular-nums;
     }
     .result-number.positive {
       color: var(--accent-gold);
@@ -444,6 +453,11 @@
     .result-hint strong {
       font-weight: 600;
       color: var(--text-main);
+    }
+    .result-hint .nums {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: var(--font-body);
     }
 
     /* ===== Footer ===== */
@@ -575,8 +589,16 @@
         <span style="font-size:0.55rem; color:#4f6a8f; margin-left:auto;">الأساس</span>
       </div>
       <div class="input-group">
-        <input type="number" id="firstNumber" class="input-number" placeholder="مثال: 100" step="any" value="546.72" />
-        <button class="paste-btn" id="pasteFirstBtn">📋 لصق</button>
+        <!-- type="text" + inputmode="decimal" + lang="en"  => أرقام لاتينية دائماً -->
+        <input type="text" id="firstNumber" class="input-number"
+               placeholder="مثال: 100"
+               value="546.72"
+               inputmode="decimal"
+               lang="en"
+               dir="ltr"
+               autocomplete="off"
+               spellcheck="false" />
+        <button class="paste-btn" id="pasteFirstBtn" type="button">📋 لصق</button>
       </div>
     </div>
 
@@ -587,21 +609,28 @@
         <span style="font-size:0.55rem; color:#4f6a8f; margin-left:auto;">للمقارنة</span>
       </div>
       <div class="input-group">
-        <input type="number" id="secondNumber" class="input-number" placeholder="مثال: 150" step="any" value="561" />
-        <button class="paste-btn" id="pasteSecondBtn">📋 لصق</button>
+        <input type="text" id="secondNumber" class="input-number"
+               placeholder="مثال: 150"
+               value="561"
+               inputmode="decimal"
+               lang="en"
+               dir="ltr"
+               autocomplete="off"
+               spellcheck="false" />
+        <button class="paste-btn" id="pasteSecondBtn" type="button">📋 لصق</button>
       </div>
     </div>
 
     <!-- Action -->
     <div class="action-row">
-      <button class="primary-btn" id="calcBtn">⟳ تحديث</button>
+      <button class="primary-btn" id="calcBtn" type="button">⟳ تحديث</button>
     </div>
 
     <!-- Result -->
     <div class="result-card">
       <div class="result-header">
         <span class="result-label">📊 نسبة الفرق</span>
-        <button class="copy-btn" id="copyResultBtn">📋 نسخ</button>
+        <button class="copy-btn" id="copyResultBtn" type="button">📋 نسخ</button>
       </div>
       <div class="result-number" id="resultDisplay">—</div>
       <div class="result-hint" id="resultHint"></div>
@@ -611,7 +640,7 @@
     <div class="footer-note">
       <span><span class="dot"></span> حساب تلقائي عند الكتابة</span>
       <span><span class="dot" style="background:var(--accent-gold);"></span> + زيادة &bull; − انخفاض</span>
-      <span><span class="dot" style="background:var(--accent-pink);"></span>  لصق &bull; نسخ</span>
+      <span><span class="dot" style="background:var(--accent-pink);"></span> لصق &bull; نسخ</span>
     </div>
   </div>
 
@@ -622,7 +651,7 @@
     (function() {
       'use strict';
 
-      // DOM refs
+      // ===== DOM refs =====
       const firstInput = document.getElementById('firstNumber');
       const secondInput = document.getElementById('secondNumber');
       const calcBtn = document.getElementById('calcBtn');
@@ -633,10 +662,69 @@
       const copyBtn = document.getElementById('copyResultBtn');
       const toastEl = document.getElementById('toast');
 
-      // Core calculation
+      /* =========================================================
+         تطبيع الأرقام: تحويل أي أرقام عربية/فارسية إلى لاتينية
+         ========================================================= */
+      const AR_INDIC = /[\u0660-\u0669]/g;   // ٠١٢٣٤٥٦٧٨٩
+      const AR_EXT   = /[\u06F0-\u06F9]/g;   // ۰۱۲۳۴۵۶۷۸۹
+
+      function toLatinDigits(str) {
+        return String(str)
+          .replace(AR_INDIC, d => String.fromCharCode(d.charCodeAt(0) - 0x0660 + 48))
+          .replace(AR_EXT,   d => String.fromCharCode(d.charCodeAt(0) - 0x06F0 + 48));
+      }
+
+      /**
+       * تحويل نص الإدخال إلى صيغة رقمية لاتينية موحّدة:
+       *  - أرقام عربية → لاتينية
+       *  - الفاصلة العشرية العربية (٫) → نقطة
+       *  - فاصل الآلاف العربي (٬) → حذف
+       *  - الفاصلة اللاتينية (,) → نقطة عشرية
+       */
+      function normalizeNumberString(str) {
+        return toLatinDigits(str)
+          .replace(/\u066B/g, '.')   // ٫
+          .replace(/\u066C/g, '')    // ٬
+          .replace(/,/g, '.');       // , → .
+      }
+
+      /** تحويل النص إلى رقم مع تحقق صارم */
+      function parseNumber(str) {
+        if (str === null || str === undefined) return NaN;
+        const s = normalizeNumberString(String(str)).replace(/\s+/g, '');
+        if (s === '') return NaN;
+        if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s)) return NaN;
+        return parseFloat(s);
+      }
+
+      /** هل النص مجرد إدخال جزئي (مثل "-" أو "." أو "1.")؟ */
+      function isPartial(str) {
+        return /^[+-]?\.?$/.test(String(str).trim());
+      }
+
+      /* =========================================================
+         تطبيع قيمة الخانة أثناء الكتابة + الحفاظ على موضع المؤشر
+         ========================================================= */
+      function normalizeField(el) {
+        const original = el.value;
+        const caret = (typeof el.selectionStart === 'number') ? el.selectionStart : original.length;
+        const normalized = normalizeNumberString(original);
+
+        if (normalized !== original) {
+          el.value = normalized;
+          // إعادة حساب موضع المؤشر بناءً على الجزء الذي قبل المؤشر
+          const beforeCaret = normalizeNumberString(original.slice(0, caret));
+          const pos = Math.min(beforeCaret.length, normalized.length);
+          try { el.setSelectionRange(pos, pos); } catch (_) { /* ignore */ }
+        }
+      }
+
+      /* =========================================================
+         الحساب الأساسي
+         ========================================================= */
       function computePercent(num1, num2) {
         if (isNaN(num1) || isNaN(num2)) {
-          return { valid: false, msg: '⚠️ أدخل أرقاماً صحيحة' };
+          return { valid: false, msg: '⚠️ أدخل أرقاماً صحيحة (0-9)' };
         }
         if (num1 === 0) {
           return { valid: false, msg: '🚫 القيمة المرجعية لا يمكن أن تكون صفراً' };
@@ -647,8 +735,8 @@
       }
 
       function formatPercent(val) {
-        let rounded = Math.round(val * 100) / 100;
-        let str = rounded.toFixed(2);
+        const rounded = Math.round(val * 100) / 100;
+        let str = rounded.toFixed(2);          // أرقام لاتينية دائماً
         if (rounded > 0) str = '+' + str;
         else if (rounded === 0) str = '0.00';
         return str + '%';
@@ -661,30 +749,36 @@
       }
 
       function buildHint(num1, num2, pct) {
-        if (num1 === 0) return '⚠️ غيّر القيمة المرجعية';
         const diff = num2 - num1;
         const absPct = Math.abs(pct).toFixed(2);
-        if (diff === 0) return '🟰 القيمتان متساويتان — النسبة صفر';
-        if (diff > 0) {
-          return `📈 ارتفاع بـ ${absPct}% مقارنة بـ ${num1}  →  <strong style="color:var(--accent-gold);">${num2}</strong>`;
-        } else {
-          return `📉 انخفاض بـ ${absPct}% مقارنة بـ ${num1}  →  <strong style="color:var(--accent-pink);">${num2}</strong>`;
+        const n1 = String(num1);
+        const n2 = String(num2);
+
+        if (diff === 0) {
+          return `🟰 القيمتان متساويتان — النسبة صفر<br><span class="nums">${n1} → ${n2}</span>`;
         }
+        if (diff > 0) {
+          return `📈 ارتفاع بـ <span class="nums">${absPct}%</span> مقارنة بـ <span class="nums">${n1}</span>  →  ` +
+                 `<strong style="color:var(--accent-gold);" class="nums">${n2}</strong>`;
+        }
+        return `📉 انخفاض بـ <span class="nums">${absPct}%</span> مقارنة بـ <span class="nums">${n1}</span>  →  ` +
+               `<strong style="color:var(--accent-pink);" class="nums">${n2}</strong>`;
       }
 
       function updateUI() {
         const raw1 = firstInput.value.trim();
         const raw2 = secondInput.value.trim();
 
-        if (raw1 === '' || raw2 === '') {
+        // حالة الانتظار / الإدخال الجزئي
+        if (raw1 === '' || raw2 === '' || isPartial(raw1) || isPartial(raw2)) {
           resultDisplay.textContent = '⏳ انتظار';
           resultDisplay.className = 'result-number neutral';
           resultHint.innerHTML = '✏️ املأ الحقلين لعرض النسبة';
           return;
         }
 
-        const num1 = parseFloat(raw1);
-        const num2 = parseFloat(raw2);
+        const num1 = parseNumber(raw1);
+        const num2 = parseNumber(raw2);
         const res = computePercent(num1, num2);
 
         if (!res.valid) {
@@ -695,53 +789,71 @@
         }
 
         const pct = res.value;
-        const display = formatPercent(pct);
-        resultDisplay.textContent = display;
+        resultDisplay.textContent = formatPercent(pct);
         resultDisplay.className = `result-number ${getColorClass(pct)}`;
-        const hint = buildHint(num1, num2, pct);
-        resultHint.innerHTML = `${hint}<br><span style="font-size:0.55rem; opacity:0.5; font-family:var(--font-body);">${num1} → ${num2}</span>`;
+        resultHint.innerHTML = buildHint(num1, num2, pct);
       }
 
-      // Toast
+      /* =========================================================
+         Toast
+         ========================================================= */
       function showToast(msg, isError = false) {
         toastEl.textContent = msg;
         toastEl.style.borderColor = isError ? '#ff7b7b' : 'rgba(0,240,255,0.3)';
         toastEl.style.color = isError ? '#ffb3b3' : '#ccf0ff';
         toastEl.classList.add('show');
         clearTimeout(toastEl._timeout);
-        toastEl._timeout = setTimeout(() => {
-          toastEl.classList.remove('show');
-        }, 2200);
+        toastEl._timeout = setTimeout(() => toastEl.classList.remove('show'), 2200);
       }
 
-      // ===== IMPROVED PASTE: fallback with focus + manual paste detection =====
+      /* =========================================================
+         معالج الإدخال (تطبيع + تحديث)
+         ========================================================= */
+      function handleFieldInput(el) {
+        normalizeField(el);
+        updateUI();
+      }
+
+      /* =========================================================
+         اللصق
+         ========================================================= */
       async function pasteToInput(inputEl) {
-        // First attempt: use Clipboard API (modern browsers)
         try {
           const text = await navigator.clipboard.readText();
-          const cleaned = text.trim().replace(/,/g, '.');
-          const num = parseFloat(cleaned);
+
+          // تجهيز النص: أرقام لاتينية + فواصل موحّدة
+          let s = toLatinDigits(text)
+            .replace(/\u066C/g, '')    // فاصل آلاف عربي
+            .replace(/\u066B/g, '.')   // فاصلة عشرية عربية
+            .trim();
+
+          // إن وُجدت الفاصلتان معاً: الفاصلة = آلاف، النقطة = عشرية
+          if (s.includes(',') && s.includes('.')) {
+            s = s.replace(/,/g, '');
+          } else {
+            s = s.replace(/,/g, '.');
+          }
+
+          const num = parseNumber(s);
           if (isNaN(num)) {
-            showToast(`❌ "${cleaned.substring(0, 20)}" ليس رقماً`, true);
+            showToast(`❌ "${String(text).trim().substring(0, 20)}" ليس رقماً`, true);
             return;
           }
-          inputEl.value = num;
+
+          inputEl.value = String(num);   // أرقام لاتينية دائماً
           inputEl.dispatchEvent(new Event('input', { bubbles: true }));
           showToast(`📎 لصق: ${num}`);
-          return;
         } catch (_) {
-          // Clipboard API not available or permission denied → fallback
-          // Focus the input and inform user to use Ctrl+V
+          // الحافظة غير متاحة → اطلب من المستخدم Ctrl+V
           inputEl.focus();
           inputEl.select();
           showToast('⌨️ استخدم Ctrl+V للصق (الحافظة غير متاحة)', false);
-          // We also listen to the 'paste' event on the input to auto-update
-          // but the 'input' event already handles that.
-          return;
         }
       }
 
-      // ===== COPY (unchanged, works reliably) =====
+      /* =========================================================
+         النسخ
+         ========================================================= */
       async function copyResult() {
         const txt = resultDisplay.textContent;
         if (!txt || txt === '—' || txt === '⏳ انتظار' || txt.includes('⚠️') || txt.includes('خطأ')) {
@@ -756,11 +868,20 @@
         }
       }
 
-      // ===== Events =====
-      firstInput.addEventListener('input', updateUI);
-      secondInput.addEventListener('input', updateUI);
+      /* =========================================================
+         الأحداث
+         ========================================================= */
+      firstInput.addEventListener('input', () => handleFieldInput(firstInput));
+      secondInput.addEventListener('input', () => handleFieldInput(secondInput));
+
+      // لصق يدوي (Ctrl+V) — نطبّع القيمة بعد اللصق
+      firstInput.addEventListener('paste', () => setTimeout(() => handleFieldInput(firstInput), 0));
+      secondInput.addEventListener('paste', () => setTimeout(() => handleFieldInput(secondInput), 0));
+
       calcBtn.addEventListener('click', (e) => {
         e.preventDefault();
+        normalizeField(firstInput);
+        normalizeField(secondInput);
         updateUI();
         calcBtn.style.transform = 'scale(0.94)';
         setTimeout(() => calcBtn.style.transform = '', 150);
@@ -770,7 +891,9 @@
       pasteSecond.addEventListener('click', () => pasteToInput(secondInput));
       copyBtn.addEventListener('click', copyResult);
 
-      // Initial render
+      // تطبيع القيم الافتراضية + أول عرض
+      normalizeField(firstInput);
+      normalizeField(secondInput);
       updateUI();
     })();
   </script>
